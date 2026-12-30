@@ -1,0 +1,16 @@
+node_modules/
+out/
+dist/
+release/
+test-results/
+playwright-report/
+*.log
+.DS_Store
+
+# Jamais de vraies données clients dans ce dépôt
+*.db
+*.db-wal
+*.db-shm
+/data/
+photos/
+*.clients.json
