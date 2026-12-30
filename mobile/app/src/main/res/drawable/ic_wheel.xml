@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The tractor wheel of the PC app. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M75.00,54.00A21,21 0 0 1 72.95,63.04M72.19,64.50A21,21 0 0 1 65.89,71.31M64.50,72.19A21,21 0 0 1 55.65,74.94M54.00,75.00A21,21 0 0 1 44.96,72.95M43.50,72.19A21,21 0 0 1 36.69,65.89M35.81,64.50A21,21 0 0 1 33.06,55.65M33.00,54.00A21,21 0 0 1 35.05,44.96M35.81,43.50A21,21 0 0 1 42.11,36.69M43.50,35.81A21,21 0 0 1 52.35,33.06M54.00,33.00A21,21 0 0 1 63.04,35.05M64.50,35.81A21,21 0 0 1 71.31,42.11M72.19,43.50A21,21 0 0 1 74.94,52.35"
+        android:strokeWidth="8.5"
+        android:strokeColor="#FFFFFF" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,46.5a7.5,7.5 0 1 0 0,15a7.5,7.5 0 1 0 0,-15z" />
+</vector>
