@@ -1,0 +1,50 @@
+name: Application PC
+
+on:
+  push:
+    branches: [main]
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - run: npx install-electron
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run dist:win
+      - name: Install silently and check the firewall rule
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem release -Filter 'Fichier-Clients-Installation-*.exe' | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList '/S' -Wait
+          $exe = "$env:ProgramFiles\Fichier Clients\Fichier Clients.exe"
+          if (-not (Test-Path $exe)) { throw "Not installed: $exe" }
+          netsh advfirewall firewall show rule name="Fichier Clients"
+          if ($LASTEXITCODE -ne 0) { throw 'Firewall rule missing' }
+          "CP_APP=$exe" >> $env:GITHUB_ENV
+      - name: Drive the installed app
+        run: npx playwright test --trace off
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fichier-Clients-Installation
+          path: desktop/release/Fichier-Clients-Installation-*.exe
+          if-no-files-found: error
+          retention-days: 30

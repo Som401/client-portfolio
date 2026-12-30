@@ -1,0 +1,25 @@
+appId: tn.fichierclients.desktop
+productName: Fichier Clients
+directories:
+  output: release
+files:
+  - out/**
+  - package.json
+extraResources:
+  - from: resources
+    to: .
+asar: true
+win:
+  target: nsis
+  icon: resources/icon.png
+nsis:
+  oneClick: false
+  # Administrator rights are needed once, for the firewall rule in installer.nsh.
+  perMachine: true
+  allowToChangeInstallationDirectory: false
+  deleteAppDataOnUninstall: false
+  createDesktopShortcut: always
+  installerLanguages: [fr_FR]
+  language: '1036'
+  include: installer/installer.nsh
+  artifactName: Fichier-Clients-Installation-${version}.${ext}
