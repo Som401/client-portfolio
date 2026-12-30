@@ -29,21 +29,21 @@ class Refusal {
   constructor(readonly status: number, readonly code: string) {}
 }
 
+/**
+ * An oversized body is read to its end before it is refused. Answering while the phone
+ * is still sending makes Windows reset the connection, and the phone never sees the 413.
+ */
 function readBody(request: IncomingMessage): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = []
     let size = 0
-    const tooLarge = () => reject(new Refusal(413, 'too_large'))
-    if (Number(request.headers['content-length']) > MAX_BODY) tooLarge()
     request.on('data', (chunk: Buffer) => {
       size += chunk.length
       if (size > MAX_DRAIN) request.destroy()
-      else if (size > MAX_BODY) {
-        chunks.length = 0
-        tooLarge()
-      } else chunks.push(chunk)
+      else if (size > MAX_BODY) chunks.length = 0
+      else chunks.push(chunk)
     })
-    request.on('end', () => resolve(Buffer.concat(chunks)))
+    request.on('end', () => (size > MAX_BODY ? reject(new Refusal(413, 'too_large')) : resolve(Buffer.concat(chunks))))
     request.on('error', reject)
     request.on('close', () => reject(new Refusal(400, 'invalid')))
   })
@@ -143,8 +143,8 @@ export class SyncServer {
       if (request.method === 'GET' && path === '/v1/ping') {
         return reply(response, 200, { app: 'client-portfolio', v: 1, pc: this.options.store().pcId })
       }
-      if (request.method !== 'POST' || !['/v1/pair', '/v1/ping', '/v1/clients'].includes(path)) throw new Refusal(404, 'not_found')
       const body = await readBody(request)
+      if (request.method !== 'POST' || !['/v1/pair', '/v1/ping', '/v1/clients'].includes(path)) throw new Refusal(404, 'not_found')
       reply(response, 200, this.post(path, String(request.headers['x-device'] ?? ''), body))
     } catch (error) {
       // Never log here: errors may carry client data.
