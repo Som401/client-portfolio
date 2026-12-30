@@ -66,6 +66,7 @@ jobs:
         working-directory: mobile
         run: xvfb-run -a node e2e/run.mjs ./gradlew :app:testDebugUnitTest --tests '*RealPcTest*' --rerun
       - name: Scan, add and send on an emulated phone
+        timeout-minutes: 15
         working-directory: mobile
         run: PATH="$ANDROID_HOME/platform-tools:$PATH" xvfb-run -a node e2e/run.mjs e2e/emulator.sh
       - uses: actions/upload-artifact@v4
