@@ -33,11 +33,11 @@ try {
   const code = page.getByAltText('Code QR pour connecter un téléphone')
   await expect(code).toBeVisible()
   await page.waitForTimeout(500)
-  // The phone is held close enough for the code to fill about half of the picture.
+  // Upright, 3 by 4: the camera of the emulator would only show the left part of a wide picture.
   const box = await code.boundingBox()
   const view = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
-  const width = Math.min(view.width, box.width * 2.4)
-  const height = Math.min(view.height, width * 0.75)
+  const width = box.width * 1.5
+  const height = (width * 4) / 3
   const clamp = (value, max) => Math.max(0, Math.min(value, max))
   await page.screenshot({
     path: qr,
