@@ -22,7 +22,10 @@ finish() {
   timeout 20 adb logcat -d >"$out/logcat.txt" || true
   if [ "$status" != 0 ]; then
     tail -40 "$out/emulator.log"
-    grep -E 'AndroidRuntime|clientportfolio|CameraX|TestRunner' "$out/logcat.txt" | tail -80 || true
+    grep -E 'AndroidRuntime|CameraX|Camera2' "$out/logcat.txt" | grep -E ' [WEF] ' | tail -30 || true
+    echo 'The phone showed:'
+    base64 -w0 "$out/e2e/failure.png" || true
+    echo
   fi
   kill "$emulator" || true
 }
