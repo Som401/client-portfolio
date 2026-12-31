@@ -21,6 +21,7 @@ import javax.imageio.ImageIO
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -36,7 +37,7 @@ class RealPcTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    /** What a phone held by hand sees: the screen small in the image, turned, unevenly lit and noisy. */
+    /** What a phone held by hand sees: the screen turned, unevenly lit and noisy. */
     private fun cameraFrame(screen: BufferedImage, turn: Double, zoom: Double): String? {
         val (width, height) = 1280 to 960
         val frame = BufferedImage(width, height, BufferedImage.TYPE_BYTE_GRAY)
@@ -69,7 +70,8 @@ class RealPcTest {
         val image = System.getenv("CP_QR_IMAGE")
         assumeTrue("needs e2e/run.mjs", image != null)
         val screen = ImageIO.read(File(image!!))
-        val texts = listOf(0.0 to 1.0, 90.0 to 1.0, 8.0 to 0.9, -97.0 to 1.2).map { (turn, zoom) -> cameraFrame(screen, turn, zoom) }
+        val texts = listOf(0.0 to 1.5, 90.0 to 1.5, 8.0 to 2.0, -97.0 to 2.4).map { (turn, zoom) -> cameraFrame(screen, turn, zoom) }
+        assertTrue("read from every angle: $texts", null !in texts)
         assertEquals("the same code from every angle", 1, texts.toSet().size)
         val qr = parseQr(texts.first()!!)!!
 

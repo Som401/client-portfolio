@@ -139,6 +139,8 @@ fun QrCamera(onText: (String) -> Unit, modifier: Modifier = Modifier) {
             setEnabledUseCases(CameraController.IMAGE_ANALYSIS)
             imageAnalysisResolutionSelector = around(1280, 960)
             imageAnalysisBackpressureStrategy = ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
+            // The code is dense and small on the PC: this fills the image without going too close to focus.
+            setZoomRatio(1.5f)
         }
     }
     DisposableEffect(controller) {
@@ -164,7 +166,19 @@ fun QrCamera(onText: (String) -> Unit, modifier: Modifier = Modifier) {
 fun readQrCode(luma: ByteArray, rowStride: Int, width: Int, height: Int): String? {
     // The last row may be shorter than the stride.
     val rows = if (luma.size >= rowStride * height) luma else luma.copyOf(rowStride * height)
-    val source = PlanarYUVLuminanceSource(rows, rowStride, height, 0, 0, width, height, false)
+    return decode(rows, rowStride, width, height)
+        // Half the size averages the noise out, which finds large codes that the first try misses.
+        ?: decode(halved(rows, rowStride, width / 2, height / 2), width / 2, width / 2, height / 2)
+}
+
+private fun halved(luma: ByteArray, rowStride: Int, width: Int, height: Int) = ByteArray(width * height) {
+    val at = it / width * 2 * rowStride + it % width * 2
+    fun value(index: Int) = luma[index].toInt() and 0xff
+    ((value(at) + value(at + 1) + value(at + rowStride) + value(at + rowStride + 1)) / 4).toByte()
+}
+
+private fun decode(luma: ByteArray, rowStride: Int, width: Int, height: Int): String? {
+    val source = PlanarYUVLuminanceSource(luma, rowStride, height, 0, 0, width, height, false)
     val hints = mapOf(DecodeHintType.TRY_HARDER to true, DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE))
     return try {
         QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source)), hints).text
