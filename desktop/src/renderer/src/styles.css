@@ -185,7 +185,7 @@ button:disabled { cursor: default; opacity: .6; transform: none; }
 .phones span { font-size: 15px; color: var(--ink-4); }
 .phones .plain-danger { padding: 0 4px; }
 .qr { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
-.qr img { display: block; flex-shrink: 0; padding: 8px; border: 1px solid #d5dbd6; border-radius: 14px; background: #fff; box-sizing: content-box; }
+.qr img { display: block; flex-shrink: 0; max-width: 100%; height: auto; border-radius: 14px; background: #fff; }
 .qr p { flex: 1 1 160px; color: var(--ink-2); }
 .qr span { display: block; margin-top: 8px; font-size: 15px; color: var(--ink-4); }
 .usb { display: flex; flex-direction: column; gap: 10px; padding-top: 20px; border-top: 1px solid var(--line); }
@@ -195,6 +195,23 @@ button:disabled { cursor: default; opacity: .6; transform: none; }
 .box dd { min-width: 0; font-weight: 600; }
 .box dd.warn { color: var(--warn); }
 .box dd.path { overflow-wrap: anywhere; }
+
+.settings-form { display: flex; flex-direction: column; gap: 14px; }
+.setting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.setting > div:first-child { min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.setting span { font-size: 15px; color: var(--ink-4); }
+.delete-all { display: flex; flex-direction: column; gap: 16px; max-width: 520px; }
+.btn.edge { margin-left: -20px; }
+
+/* Pages */
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-top: 36px; }
+.pager-range { font-size: 15px; color: var(--ink-4); font-variant-numeric: tabular-nums; }
+.pager-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pager-buttons > span { width: 24px; text-align: center; color: var(--ink-4); }
+.page-number { min-width: 48px; height: 50px; padding: 0 10px; border: 0; border-radius: 14px; background: transparent; color: var(--ink-2); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.page-number:hover { background: var(--soft); }
+.page-number[aria-current='page'] { background: var(--green); color: #fff; }
+.list h1:focus { outline: none; }
 
 /* Client panel */
 .move { transition: transform .4s cubic-bezier(.22, 1, .36, 1), opacity .3s ease, visibility .4s; }

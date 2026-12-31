@@ -115,7 +115,7 @@ export function PhoneSection({ sync, demo, notify, fail, refresh }: { sync: Sync
         <p>Dans la démonstration, le téléphone ne peut pas être connecté.</p>
       ) : pairing ? (
         <div className="qr">
-          <img src={pairing.qr} width={200} height={200} alt="Code QR pour connecter un téléphone" />
+          <img src={pairing.qr} alt="Code QR pour connecter un téléphone" />
           <p>
             {phones.length > 0 ? 'Pour connecter un autre téléphone, ' : 'Pour connecter le téléphone, '}
             ouvrez l'application dessus et scannez ce code.
@@ -131,7 +131,7 @@ export function PhoneSection({ sync, demo, notify, fail, refresh }: { sync: Sync
         <div className="usb">
           <strong>Wi-Fi en panne ?</strong>
           <p>Branchez le téléphone avec le câble USB-C, copiez le fichier « nouveaux-clients » sur le Bureau, puis importez-le.</p>
-          <button type="button" className="btn soft start" disabled={importing} onClick={importFile}>Importer un fichier</button>
+          <button type="button" className="btn soft start" disabled={importing} onClick={importFile}>{importing ? 'Import en cours…' : 'Importer un fichier'}</button>
         </div>
       )}
     </section>

@@ -4,7 +4,7 @@ import { request } from 'node:http'
 import { createServer } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
 import { decrypt, encrypt } from '../src/main/sync/crypto'
-import { lanHosts } from '../src/main/sync/pairing'
+import { lanHosts, pairingText, qrDataUrl } from '../src/main/sync/pairing'
 import { SyncServer } from '../src/main/sync/server'
 import { jpeg, openStore } from './helpers'
 import { discover, newClient, pair, readQr, send } from './reference-phone'
@@ -152,4 +152,12 @@ describe('sync with the reference phone', () => {
     const { qr, store, server } = await setup({ hosts: () => hosts })
     expect(readQr(qr())).toMatchObject({ v: 1, pc: store.pcId, hosts, port: server.port })
   })
+})
+
+it('draws the QR code with whole pixels', async () => {
+  const text = pairingText({ pc: '0b0e7c0e-5b7e-4b43-9a55-0f8f1f3f2a11', hosts: ['192.168.1.20', '10.0.0.5'], port: 47800, secret: Buffer.alloc(32, 7) })
+  const svg = Buffer.from((await qrDataUrl(text)).split(',')[1], 'base64').toString()
+  const width = Number(/ width="(\d+)"/.exec(svg)![1])
+  const modules = Number(/viewBox="0 0 (\d+) /.exec(svg)![1])
+  expect(width / modules).toBe(5)
 })

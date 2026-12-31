@@ -1,4 +1,4 @@
-import { app, dialog, type BrowserWindow, type Tray } from 'electron'
+import { app, dialog, session as electronSession, type BrowserWindow, type Tray } from 'electron'
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { FEATURES } from '../shared/features'
@@ -49,6 +49,7 @@ function openData(): Data {
 }
 
 async function start(): Promise<void> {
+  electronSession.defaultSession.setSpellCheckerEnabled(false)
   let data: Data
   try {
     data = openData()
@@ -121,6 +122,12 @@ async function start(): Promise<void> {
 
 // Tests get their own profile, and so their own single-instance lock.
 if (process.env.CP_DATA_DIR) app.setPath('userData', `${process.env.CP_DATA_DIR}-profile`)
+// The app never needs the internet: no background downloads by Chromium.
+// Name resolution is blocked as well, because it still asks for a spelling dictionary at startup.
+app.commandLine.appendSwitch('no-proxy-server')
+app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND, EXCLUDE localhost')
+app.commandLine.appendSwitch('disable-component-update')
+app.commandLine.appendSwitch('disable-background-networking')
 registerSchemes()
 if (!app.requestSingleInstanceLock()) app.quit()
 else {

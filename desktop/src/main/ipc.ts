@@ -1,7 +1,7 @@
 import { dialog, ipcMain, type BrowserWindow, type OpenDialogOptions } from 'electron'
 import { FEATURES } from '../shared/features'
 import type { Api, Snapshot } from '../shared/types'
-import { restore, type Backup, type Data } from './backup'
+import { copyBeforeDeletion, restore, type Backup, type Data } from './backup'
 import { UserError } from './errors'
 import { importFile } from './importer'
 import type { Session } from './state'
@@ -60,6 +60,19 @@ export function registerIpc(context: Context, changed: () => void): void {
     return result
   }
 
+  let busy = false
+  /** Import, restore and delete-all must not overlap. */
+  const alone = async <T>(work: () => T | Promise<T>): Promise<T> => {
+    if (busy) throw new UserError('Une autre opération est en cours. Attendez qu’elle se termine.')
+    busy = true
+    try {
+      return await work()
+    } finally {
+      busy = false
+      changed()
+    }
+  }
+
   /** Callable whatever the phase. */
   const open: Partial<Record<Method, (...args: unknown[]) => unknown>> = {
     getState: () => session.state(),
@@ -70,6 +83,8 @@ export function registerIpc(context: Context, changed: () => void): void {
 
   const ready: Partial<Record<Method, (...args: unknown[]) => unknown>> = {
     lock: () => session.lock(),
+    renameCompany: (company) => session.rename(company),
+    changePassword: (input) => session.changePassword(input),
     quitDemo: () => {
       if (context.demo) context.relaunch(false)
     },
@@ -77,6 +92,11 @@ export function registerIpc(context: Context, changed: () => void): void {
     createClient: (input) => mutate(() => data.store.create(input as never)),
     updateClient: (clientId, input) => mutate(() => data.store.update(id(clientId), input as never)),
     deleteClient: (clientId) => mutate(() => data.store.delete(id(clientId))),
+    deleteAllClients: () =>
+      alone(() => {
+        if (!context.demo) copyBeforeDeletion(data.store)
+        return data.store.deleteAll()
+      }),
     mergeDuplicate: (clientId) => {
       enabled(FEATURES.duplicateMerge)
       return mutate(() => data.store.merge(id(clientId)))
@@ -101,11 +121,7 @@ export function registerIpc(context: Context, changed: () => void): void {
         filters: [{ name: 'Fichier du téléphone', extensions: ['json'] }]
       })
       if (!path) return null
-      try {
-        return importFile(data.store, path)
-      } finally {
-        changed()
-      }
+      return alone(() => importFile(data.store, path))
     },
     chooseBackupFolder: async () => {
       enabled(FEATURES.usbBackup)
@@ -124,12 +140,10 @@ export function registerIpc(context: Context, changed: () => void): void {
       if (context.demo) throw new UserError('La sauvegarde est désactivée en démonstration.')
       const path = await choose({ title: 'Choisir la sauvegarde à restaurer', properties: ['openDirectory'] })
       if (!path) return false
-      await backup.idle()
-      try {
+      await alone(async () => {
+        await backup.idle()
         restore(data, path)
-      } finally {
-        changed()
-      }
+      })
       return true
     }
   }

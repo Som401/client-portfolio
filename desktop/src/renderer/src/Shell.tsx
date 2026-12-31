@@ -213,11 +213,19 @@ export function Shell({ state, onState }: { state: AppState; onState: (s: AppSta
           <SettingsScreen
             sync={snapshot.sync}
             backup={snapshot.backup}
-            demo={state.demo}
+            state={state}
+            onState={onState}
             notify={notify}
             fail={fail}
             refresh={refresh}
+            count={snapshot.clients.length + duplicates.length}
             onRestored={() => show(null)}
+            onDeleted={async (deleted) => {
+              setQuery('')
+              setTag(null)
+              await refresh()
+              notify(deleted > 1 ? `${deleted.toLocaleString('fr-FR')} clients supprimés` : '1 client supprimé', true)
+            }}
           />
         )}
       </main>
