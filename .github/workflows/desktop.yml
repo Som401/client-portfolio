@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   windows:
@@ -42,9 +43,23 @@ jobs:
           "CP_APP=$exe" >> $env:GITHUB_ENV
       - name: Drive the installed app
         run: npx playwright test --trace off
-      - uses: actions/upload-artifact@v4
+      # Not zipped: the browser downloads the installer itself.
+      - uses: actions/upload-artifact@v7
+        id: upload
         with:
-          name: Fichier-Clients-Installation
           path: desktop/release/Fichier-Clients-Installation-*.exe
+          archive: false
           if-no-files-found: error
           retention-days: 30
+      - name: Download it again and compare
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ github.api_url }}/repos/${{ github.repository }}/actions/artifacts/${{ steps.upload.outputs.artifact-id }}/zip
+        run: |
+          Invoke-WebRequest $env:URL -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } -OutFile downloaded.exe
+          $made = Get-ChildItem release -Filter 'Fichier-Clients-Installation-*.exe' | Select-Object -First 1
+          $hash = (Get-FileHash $made.FullName).Hash
+          "$($made.Name): $($made.Length) bytes, SHA256 $hash"
+          "Downloaded: $((Get-Item downloaded.exe).Length) bytes"
+          if ((Get-FileHash downloaded.exe).Hash -ne $hash) { throw 'The download differs from the installer' }
