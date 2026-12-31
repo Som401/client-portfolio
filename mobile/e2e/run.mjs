@@ -3,7 +3,7 @@
 //   node e2e/run.mjs ./gradlew :app:testDebugUnitTest --tests '*RealPcTest*' --rerun
 // The desktop app must be built first: npm ci && npx install-electron && npm run build, in desktop/.
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -75,5 +75,6 @@ try {
 } finally {
   await app.close()
   rmSync(dir, { recursive: true, force: true })
-  if (failed) console.error('The test failed.')
+  // In the log too, because the artifact is not always at hand. The code in it is no longer valid.
+  if (failed && existsSync(qr)) console.error(`The test failed. The camera saw:\n${readFileSync(qr, 'base64')}`)
 }

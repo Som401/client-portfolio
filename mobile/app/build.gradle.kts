@@ -1,3 +1,5 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+
 plugins {
     // No kotlin-android plugin: AGP 9 compiles Kotlin itself.
     alias(libs.plugins.android.application)
@@ -64,6 +66,7 @@ android {
             // Robolectric crashes when classes with and without native graphics share a process.
             it.forkEvery = 1
             it.maxParallelForks = 3
+            it.testLogging.exceptionFormat = TestExceptionFormat.FULL
         }
     }
 }
