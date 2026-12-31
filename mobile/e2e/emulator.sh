@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs FullFlowTest on an emulator whose camera shows $CP_QR_IMAGE. Called by e2e/run.mjs, needs KVM.
+# Runs FullFlowTest on an emulator whose camera shows $CP_CAMERA_IMAGE. Called by e2e/run.mjs, needs KVM.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 sdk="$ANDROID_HOME"
@@ -12,7 +12,7 @@ mkdir -p "$ANDROID_AVD_HOME"
 
 echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force --name e2e --device pixel_6 --package "${CP_SYSTEM_IMAGE:?}"
 "$sdk/emulator/emulator" -avd e2e -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
-  -camera-back "imagefile:$CP_QR_IMAGE" >"$out/emulator.log" 2>&1 &
+  -camera-back "imagefile:$CP_CAMERA_IMAGE" >"$out/emulator.log" 2>&1 &
 emulator=$!
 finish() {
   status=$?

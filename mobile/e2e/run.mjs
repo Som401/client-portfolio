@@ -17,6 +17,7 @@ rmSync(out, { recursive: true, force: true })
 mkdirSync(out, { recursive: true })
 const dir = mkdtempSync(join(tmpdir(), 'cp-e2e-'))
 const qr = join(out, 'pc-code.png')
+const cameraPicture = join(out, 'emulator-camera.png')
 const file = join(out, 'nouveaux-clients.clients.json')
 
 const app = await _electron.launch({
@@ -33,26 +34,17 @@ try {
   const code = page.getByAltText('Code QR pour connecter un téléphone')
   await expect(code).toBeVisible()
   await page.waitForTimeout(500)
-  // Upright, 3 by 4: the camera of the emulator would only show the left part of a wide picture.
   const box = await code.boundingBox()
-  const view = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
   const width = box.width * 1.5
   const height = (width * 4) / 3
-  const clamp = (value, max) => Math.max(0, Math.min(value, max))
-  await page.screenshot({
-    path: qr,
-    scale: 'device',
-    clip: {
-      x: clamp(box.x + box.width / 2 - width / 2, view.width - width),
-      y: clamp(box.y + box.height / 2 - height / 2, view.height - height),
-      width,
-      height
-    }
-  })
+  const clip = { x: box.x + box.width / 2 - width / 2, y: Math.max(0, box.y + box.height / 2 - height / 2), width, height }
+  await page.screenshot({ path: qr, clip })
+  // The emulator wants a 4 by 3 picture, of which an upright phone shows the left part.
+  await page.screenshot({ path: cameraPicture, clip: { ...clip, width: (height * 4) / 3 } })
 
   const [command, ...args] = process.argv.slice(2)
   const status = await new Promise((resolve, reject) => {
-    const env = { ...process.env, CP_QR_IMAGE: qr, CP_EXPORT: file, CP_PHOTO: join(desktop, 'resources/demo/1.jpg') }
+    const env = { ...process.env, CP_QR_IMAGE: qr, CP_CAMERA_IMAGE: cameraPicture, CP_EXPORT: file, CP_PHOTO: join(desktop, 'resources/demo/1.jpg') }
     spawn(command, args, { cwd: mobile, stdio: 'inherit', env }).on('exit', resolve).on('error', reject)
   })
   if (status !== 0) throw new Error(`${command} ended with ${status}`)
