@@ -162,23 +162,42 @@ fun QrCamera(onText: (String) -> Unit, modifier: Modifier = Modifier) {
     Preview(controller, modifier)
 }
 
-/** Reads a QR code in the brightness plane of a camera image, at any angle. */
-fun readQrCode(luma: ByteArray, rowStride: Int, width: Int, height: Int): String? {
-    // The last row may be shorter than the stride.
-    val rows = if (luma.size >= rowStride * height) luma else luma.copyOf(rowStride * height)
-    return decode(rows, rowStride, width, height)
-        // Half the size averages the noise out, which finds large codes that the first try misses.
-        ?: decode(halved(rows, rowStride, width / 2, height / 2), width / 2, width / 2, height / 2)
+/**
+ * Reads a QR code in the brightness plane of a camera image, at any angle. One size does not find
+ * every code: enlarging helps with small ones, and halving averages the noise out of large ones.
+ */
+fun readQrCode(luma: ByteArray, rowStride: Int, width: Int, height: Int): String? =
+    listOf(1f, 1.5f, 0.5f).firstNotNullOfOrNull { scale ->
+        val (toWidth, toHeight) = (width * scale).toInt() to (height * scale).toInt()
+        decode(resized(luma, rowStride, width, height, toWidth, toHeight), toWidth, toHeight)
+    }
+
+/** Bilinear. */
+private fun resized(luma: ByteArray, rowStride: Int, width: Int, height: Int, toWidth: Int, toHeight: Int): ByteArray {
+    val out = ByteArray(toWidth * toHeight)
+    val stepX = width.toFloat() / toWidth
+    val stepY = height.toFloat() / toHeight
+    for (y in 0 until toHeight) {
+        val fromY = ((y + 0.5f) * stepY - 0.5f).coerceIn(0f, height - 1f)
+        val top = fromY.toInt()
+        val bottom = minOf(top + 1, height - 1)
+        val partY = fromY - top
+        for (x in 0 until toWidth) {
+            val fromX = ((x + 0.5f) * stepX - 0.5f).coerceIn(0f, width - 1f)
+            val left = fromX.toInt()
+            val right = minOf(left + 1, width - 1)
+            val partX = fromX - left
+            fun value(column: Int, row: Int) = luma[row * rowStride + column].toInt() and 0xff
+            val above = value(left, top) * (1 - partX) + value(right, top) * partX
+            val below = value(left, bottom) * (1 - partX) + value(right, bottom) * partX
+            out[y * toWidth + x] = (above * (1 - partY) + below * partY + 0.5f).toInt().toByte()
+        }
+    }
+    return out
 }
 
-private fun halved(luma: ByteArray, rowStride: Int, width: Int, height: Int) = ByteArray(width * height) {
-    val at = it / width * 2 * rowStride + it % width * 2
-    fun value(index: Int) = luma[index].toInt() and 0xff
-    ((value(at) + value(at + 1) + value(at + rowStride) + value(at + rowStride + 1)) / 4).toByte()
-}
-
-private fun decode(luma: ByteArray, rowStride: Int, width: Int, height: Int): String? {
-    val source = PlanarYUVLuminanceSource(luma, rowStride, height, 0, 0, width, height, false)
+private fun decode(luma: ByteArray, width: Int, height: Int): String? {
+    val source = PlanarYUVLuminanceSource(luma, width, height, 0, 0, width, height, false)
     val hints = mapOf(DecodeHintType.TRY_HARDER to true, DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE))
     return try {
         QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source)), hints).text
