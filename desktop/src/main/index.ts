@@ -123,6 +123,9 @@ async function start(): Promise<void> {
 // Tests get their own profile, and so their own single-instance lock.
 if (process.env.CP_DATA_DIR) app.setPath('userData', `${process.env.CP_DATA_DIR}-profile`)
 // The app never needs the internet: no background downloads by Chromium.
+// Name resolution is blocked as well, because it still asks for a spelling dictionary at startup.
+app.commandLine.appendSwitch('no-proxy-server')
+app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND, EXCLUDE localhost')
 app.commandLine.appendSwitch('disable-component-update')
 app.commandLine.appendSwitch('disable-background-networking')
 registerSchemes()

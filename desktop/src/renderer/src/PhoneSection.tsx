@@ -131,7 +131,7 @@ export function PhoneSection({ sync, demo, notify, fail, refresh }: { sync: Sync
         <div className="usb">
           <strong>Wi-Fi en panne ?</strong>
           <p>Branchez le téléphone avec le câble USB-C, copiez le fichier « nouveaux-clients » sur le Bureau, puis importez-le.</p>
-          <button type="button" className="btn soft start" disabled={importing} onClick={importFile}>Importer un fichier</button>
+          <button type="button" className="btn soft start" disabled={importing} onClick={importFile}>{importing ? 'Import en cours…' : 'Importer un fichier'}</button>
         </div>
       )}
     </section>

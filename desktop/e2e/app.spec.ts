@@ -25,6 +25,14 @@ test.afterEach(async () => {
   rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 })
 
+/** Only when CP_SHOTS is set. */
+async function shot(page: Page, name: string, bottom = false): Promise<void> {
+  if (!process.env.CP_SHOTS) return
+  await page.locator('.content').evaluate((el, end) => el.scrollTo({ top: end ? el.scrollHeight : 0 }), bottom)
+  await page.waitForTimeout(500)
+  await page.screenshot({ path: join(process.env.CP_SHOTS, `${name}.png`) })
+}
+
 const photo = join(import.meta.dirname, '../resources/demo/1.jpg')
 
 test('first launch, add, search, edit, undo, lock and reopen', async () => {
@@ -139,4 +147,84 @@ test('demo, duplicate merge and file import', async () => {
   await page.getByRole('button', { name: 'Importer un fichier' }).click()
   await page.getByRole('button', { name: /Reçus du téléphone/ }).click()
   await expect(page.getByText('Taoufik Sellami')).toBeVisible()
+})
+
+test('large file: pages, search, company name, password, delete all', async () => {
+  const page = await launch()
+  await page.getByLabel("Nom de l'entreprise").fill('Société Exmple')
+  await page.getByRole('button', { name: 'Commencer' }).click()
+
+  // CP_BIG: another file with 1000 clients and 3 duplicates.
+  let file = process.env.CP_BIG
+  if (!file) {
+    file = join(dir, 'grand.clients.json')
+    const picture = readFileSync(photo).toString('base64')
+    const clients = Array.from({ length: 1003 }, (_, i) => ({
+      id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+      name: `Client ${String(i).padStart(4, '0')}`,
+      phone: String(10_000_000 + (i % 1000)),
+      address: 'Sfax',
+      tags: ['Fiat', `Pièce ${i % 120}`],
+      createdAt: '2026-12-30T15:20:00Z',
+      photo: i % 10 ? null : picture
+    }))
+    writeFileSync(file, JSON.stringify({ format: 'client-portfolio-export', v: 1, clients }))
+  }
+  await app!.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
+  }, file)
+  const settings = page.getByRole('button', { name: 'Téléphone et sauvegarde' })
+  await settings.click()
+  const started = Date.now()
+  await page.getByRole('button', { name: 'Importer un fichier' }).click()
+  await expect(page.getByRole('status')).toContainText('clients ajoutés', { timeout: 45_000 })
+  console.log(`import: ${Date.now() - started} ms`)
+
+  await page.getByRole('button', { name: /^Clients/ }).click()
+  const cards = page.locator('.card')
+  const range = page.locator('.pager-range')
+  await expect(cards).toHaveCount(25)
+  await expect(range).toHaveText(/^1 à 25 sur 1\s000$/)
+  const firstName = await cards.first().textContent()
+  await page.getByRole('button', { name: 'Suivant' }).click()
+  await expect(range).toHaveText(/^26 à 50 sur/)
+  expect(await cards.first().textContent()).not.toBe(firstName)
+  await shot(page, 'pages')
+  await page.getByRole('button', { name: 'Page 40' }).click()
+  await expect(range).toHaveText(/^976 à 1\s000 sur/)
+  await expect(page.getByRole('button', { name: 'Suivant' })).toBeDisabled()
+  await page.locator('.chip').first().click()
+  await expect(range).toHaveText(/^1 à 25 sur/)
+  await page.getByLabel('Rechercher un client').fill('introuvable')
+  await expect(page.locator('.pager')).toHaveCount(0)
+
+  await settings.click()
+  await page.getByRole('button', { name: 'Modifier le nom' }).click()
+  await page.getByLabel("Nom de l'entreprise").fill('Société Exemple')
+  await page.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page.locator('.brand')).toContainText('Société Exemple')
+  await page.getByRole('button', { name: 'Ajouter un mot de passe' }).click()
+  await page.getByLabel('Nouveau mot de passe', { exact: true }).fill('tracteur')
+  await page.getByLabel('Confirmez le nouveau mot de passe').fill('tracteur')
+  await page.getByRole('button', { name: 'Enregistrer' }).click()
+  await page.getByRole('button', { name: 'Verrouiller' }).click()
+  await page.getByLabel('Mot de passe').fill('tracteur')
+  await page.getByRole('button', { name: 'Ouvrir' }).click()
+
+  await settings.click()
+  await page.getByRole('button', { name: 'Tout supprimer…' }).click()
+  const confirm = page.getByRole('button', { name: /^Supprimer 1\s003 clients$/ })
+  await expect(confirm).toBeDisabled()
+  await page.getByLabel(/écrivez SUPPRIMER/).fill('supprimer')
+  await shot(page, 'supprimer', true)
+  await confirm.click()
+  await expect(page.getByRole('status')).toContainText('clients supprimés', { timeout: 30_000 })
+  await page.getByRole('status').getByRole('button', { name: 'Annuler' }).click()
+  await expect(page.locator('.count')).toHaveText('1000')
+  await page.getByRole('button', { name: 'Tout supprimer…' }).click()
+  await page.getByLabel(/écrivez SUPPRIMER/).fill('SUPPRIMER')
+  await confirm.click()
+  await expect(page.locator('.count')).toHaveText('0', { timeout: 30_000 })
+  await page.getByRole('button', { name: /^Clients/ }).click()
+  await expect(page.getByText('Aucun client pour le moment.', { exact: false })).toBeVisible()
 })

@@ -267,36 +267,66 @@ export class Store {
     this.previous = null
   }
 
+  /** Clients and pending duplicates. */
+  count(): number {
+    return (this.db.prepare('SELECT count(*) AS n FROM clients').get() as { n: number }).n
+  }
+
+  /**
+   * Phones and settings stay. A file imported before can be imported again; what came over
+   * Wi-Fi stays known, so that a phone sending it again does not bring it back.
+   */
+  deleteAll(): number {
+    const rows = this.db.prepare('SELECT * FROM clients').all() as unknown as Row[]
+    this.transaction(() => {
+      this.db.exec('PRAGMA defer_foreign_keys = ON')
+      this.db.exec("DELETE FROM received WHERE id IN (SELECT id FROM clients WHERE source = 'usb')")
+      this.db.exec('DELETE FROM clients')
+    })
+    this.previous = new Map(rows.map((row) => [row.id, row]))
+    return rows.length
+  }
+
   /** A client coming from the phone. Never touches the undo history. */
   receive(client: IncomingClient, source: 'phone' | 'usb'): ReceiveResult {
-    const known = () =>
-      this.db.prepare('SELECT 1 FROM received WHERE id = ? UNION SELECT 1 FROM clients WHERE id = ?').get(client.id, client.id) !== undefined
-    if (known()) return 'already'
-    const photo = this.savePhoto(client.photo)
+    return this.receiveAll([client], source)[0]
+  }
+
+  /** One transaction for all of them, which makes a large import much faster. */
+  receiveAll(clients: IncomingClient[], source: 'phone' | 'usb'): ReceiveResult[] {
+    const known = this.db.prepare('SELECT 1 FROM received WHERE id = ? UNION SELECT 1 FROM clients WHERE id = ?')
+    const isKnown = (id: string) => known.get(id, id) !== undefined
+    const photos = clients.map((client) => (isKnown(client.id) ? null : this.savePhoto(client.photo)))
     return this.transaction(() => {
-      const key = phoneKey(client.phone)
-      const match =
-        FEATURES.duplicateMerge && key
-          ? (this.db.prepare('SELECT id, phone FROM clients WHERE duplicate_of IS NULL ORDER BY created_at').all() as unknown as Row[]).find(
-              (row) => phoneKey(row.phone) === key
-            )
-          : undefined
-      const date = this.now().toISOString()
-      this.put({
-        id: client.id,
-        name: client.name,
-        phone: client.phone,
-        address: client.address,
-        tags: JSON.stringify(client.tags),
-        photo,
-        created_at: client.createdAt,
-        updated_at: date,
-        source,
-        received_at: date,
-        duplicate_of: match?.id ?? null
+      const owners = new Map<string, string>()
+      const rows = this.db.prepare('SELECT id, phone FROM clients WHERE duplicate_of IS NULL ORDER BY created_at').all() as unknown as Row[]
+      for (const row of rows) {
+        const key = phoneKey(row.phone)
+        if (key && !owners.has(key)) owners.set(key, row.id)
+      }
+      return clients.map((client, i) => {
+        // Checked again: the same id may come twice.
+        if (isKnown(client.id)) return 'already'
+        const key = phoneKey(client.phone)
+        const match = FEATURES.duplicateMerge && key ? owners.get(key) : undefined
+        if (key && !owners.has(key)) owners.set(key, client.id)
+        const date = this.now().toISOString()
+        this.put({
+          id: client.id,
+          name: client.name,
+          phone: client.phone,
+          address: client.address,
+          tags: JSON.stringify(client.tags),
+          photo: photos[i],
+          created_at: client.createdAt,
+          updated_at: date,
+          source,
+          received_at: date,
+          duplicate_of: match ?? null
+        })
+        this.db.prepare('INSERT INTO received (id) VALUES (?)').run(client.id)
+        return match ? 'duplicate' : 'saved'
       })
-      this.db.prepare('INSERT INTO received (id) VALUES (?)').run(client.id)
-      return match ? 'duplicate' : 'saved'
     })
   }
 
@@ -319,6 +349,11 @@ export class Store {
 
   touchPhone(id: string): void {
     this.db.prepare('UPDATE phones SET last_sync_at = ? WHERE id = ?').run(this.now().toISOString(), id)
+  }
+
+  photosInUse(): string[] {
+    const rows = this.db.prepare('SELECT photo FROM clients WHERE photo IS NOT NULL').all() as { photo: string }[]
+    return rows.map((row) => row.photo)
   }
 
   /** Only at startup, so that undo can still bring a photo back. */

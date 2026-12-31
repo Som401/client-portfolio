@@ -140,6 +140,20 @@ describe('demo', () => {
   })
 })
 
+describe('deleting everything', () => {
+  it('empties the file, can be undone, and still knows what the phone sent', () => {
+    const store = openStore()
+    store.create({ name: 'Ancien', phone: '98 000 104', address: '', tags: [] })
+    expect(store.receive(incoming(), 'phone')).toBe('duplicate')
+    expect(store.deleteAll()).toBe(2)
+    expect([store.clients(), store.duplicates()]).toEqual([[], []])
+    store.undo()
+    expect([store.clients().length, store.duplicates().length]).toEqual([1, 1])
+    store.deleteAll()
+    expect(store.receive(incoming(), 'phone')).toBe('already')
+  })
+})
+
 describe('password and session', () => {
   it('stores a salted hash only', async () => {
     const dir = tempDir()
@@ -154,7 +168,7 @@ describe('password and session', () => {
     const store = openStore()
     const session = new Session({ store }, false)
     expect(session.state().phase).toBe('setup')
-    await expect(session.setup({ company: ' ', password: '' })).rejects.toThrow('société')
+    await expect(session.setup({ company: ' ', password: '' })).rejects.toThrow('entreprise')
     expect(await session.setup({ company: 'Sud', password: 'abc' })).toMatchObject({ phase: 'ready', hasPassword: true })
     await expect(session.setup({ company: 'Autre', password: '' })).rejects.toThrow('déjà')
     expect(session.lock().phase).toBe('locked')
@@ -162,6 +176,24 @@ describe('password and session', () => {
     await expect(session.unlock('no')).rejects.toThrow('Mot de passe incorrect.')
     expect((await session.unlock('abc')).phase).toBe('ready')
     expect(new Session({ store }, false).state().phase).toBe('locked')
+  })
+
+  it('renames the company and adds, changes and removes the password', async () => {
+    const store = openStore()
+    store.create({ name: 'Ancien', phone: '1', address: '', tags: [] })
+    const session = new Session({ store }, false)
+    await session.setup({ company: 'Sdu', password: '' })
+    expect(session.rename(' Sud ')).toMatchObject({ company: 'Sud', phase: 'ready' })
+    expect(() => session.rename(' ')).toThrow('entreprise')
+    expect(store.count()).toBe(1)
+    expect(await session.changePassword({ current: '', next: 'abc' })).toMatchObject({ phase: 'ready', hasPassword: true })
+    await expect(session.changePassword({ current: 'no', next: 'def' })).rejects.toThrow('actuel')
+    await expect(session.changePassword({ current: '', next: '' })).rejects.toThrow('actuel')
+    await session.changePassword({ current: 'abc', next: 'def' })
+    expect(session.lock().phase).toBe('locked')
+    await expect(session.unlock('abc')).rejects.toThrow()
+    expect((await session.unlock('def')).phase).toBe('ready')
+    expect(await session.changePassword({ current: 'def', next: '' })).toMatchObject({ hasPassword: false })
   })
 
   it('cannot be locked without a password', async () => {

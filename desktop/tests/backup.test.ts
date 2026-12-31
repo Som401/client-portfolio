@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { Backup, BACKUP_DIR, lastNoon, restore, windowsDrives, type Data } from '../src/main/backup'
+import { Backup, BACKUP_DIR, copyBeforeDeletion, lastNoon, restore, windowsDrives, type Data } from '../src/main/backup'
 import { importFile } from '../src/main/importer'
 import { setPassword } from '../src/main/password'
 import { incoming, jpeg, openStore, tempDir } from './helpers'
@@ -157,19 +157,63 @@ describe('import from the USB file', () => {
     return path
   }
 
-  it('counts added, duplicate, already received and invalid entries', () => {
+  it('counts added, duplicate, already received and invalid entries', async () => {
     const store = openStore()
     store.create({ name: 'Ancien', phone: '98 000 107', address: '', tags: [] })
     const entry = (n: number, phone: string) => ({ ...incoming(), id: `${n}0000000-0000-4000-8000-000000000000`, phone, photo: Buffer.from(jpeg()).toString('base64') })
     const path = write({ format: 'client-portfolio-export', v: 1, clients: [entry(1, '11'), entry(2, '+216 98000107'), entry(1, '11'), { name: 'x' }, null] })
-    expect(importFile(store, path)).toEqual({ added: 1, duplicates: 1, already: 1, invalid: 2 })
+    expect(await importFile(store, path)).toEqual({ added: 1, duplicates: 1, already: 1, invalid: 2 })
     expect(store.clients().find((c) => c.source === 'usb')).toBeDefined()
   })
 
-  it('refuses another kind of file', () => {
+  it('refuses another kind of file', async () => {
     const store = openStore()
     for (const content of ['not json', 'null', { format: 'other', v: 1, clients: [] }, { format: 'client-portfolio-export', v: 2, clients: [] }]) {
-      expect(() => importFile(store, write(content))).toThrow('pas un fichier de clients')
+      await expect(importFile(store, write(content))).rejects.toThrow('pas un fichier de clients')
     }
+  })
+
+  it('imports a large file, and again after deleting everything', async () => {
+    const store = openStore()
+    const photo = Buffer.from(jpeg()).toString('base64')
+    const clients = Array.from({ length: 1000 }, (_, i) => ({ ...incoming(), id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, phone: String(10_000_000 + (i % 990)), photo }))
+    const path = write({ format: 'client-portfolio-export', v: 1, clients })
+    const expected = { added: 990, duplicates: 10, already: 0, invalid: 0 }
+    expect(await importFile(store, path)).toEqual(expected)
+    expect(store.deleteAll()).toBe(1000)
+    expect(await importFile(store, path)).toEqual(expected)
+  }, 60_000)
+})
+
+describe('deleting everything', () => {
+  it('keeps a copy that can be restored', () => {
+    const data = { store: openStore() }
+    data.store.create({ name: 'Ancien', phone: '1', address: '', tags: [], photo: jpeg() })
+    const copy = copyBeforeDeletion(data.store)
+    data.store.deleteAll()
+    expect(data.store.count()).toBe(0)
+    restore(data, copy)
+    const [client] = data.store.clients()
+    expect(client.name).toBe('Ancien')
+    expect(existsSync(join(copy, 'photos', client.photo!))).toBe(true)
+    data.store.close()
+  })
+
+  it('does not replace the USB copy at noon when the file is empty', async () => {
+    let now = new Date(2026, 11, 30, 13)
+    const store = openStore()
+    store.create({ name: 'Ancien', phone: '1', address: '', tags: [] })
+    const backup = new Backup({ store }, { now: () => now })
+    const folder = tempDir()
+    backup.choose(folder)
+    await backup.tick()
+    const last = backup.status().lastAt
+    expect(last).toBeTruthy()
+    store.deleteAll()
+    now = new Date(2026, 11, 31, 13)
+    await backup.tick()
+    expect(backup.status().lastAt).toBe(last)
+    await backup.run()
+    expect(backup.status().lastAt).not.toBe(last)
   })
 })

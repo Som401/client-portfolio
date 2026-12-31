@@ -99,6 +99,9 @@ export interface Api {
   setup(input: { company: string; password: string }): Promise<AppState>
   unlock(password: string): Promise<AppState>
   lock(): Promise<AppState>
+  renameCompany(company: string): Promise<AppState>
+  /** current: '' when there is no password yet. next: '' removes the password. */
+  changePassword(input: { current: string; next: string }): Promise<AppState>
   /** Restarts the app on a separate folder filled with made-up clients. */
   startDemo(): Promise<void>
   /** Restarts the app on the real data. */
@@ -111,7 +114,12 @@ export interface Api {
   /** Keeps the existing card and adds the received photo and tags. */
   mergeDuplicate(receivedId: string): Promise<Client>
   keepBoth(receivedId: string): Promise<Client>
-  /** Reverts the last create, update, delete, merge or keepBoth. */
+  /**
+   * Deletes every client and received duplicate, after copying the data next to it on the PC.
+   * Phones, password and backup settings stay. Returns the number deleted.
+   */
+  deleteAllClients(): Promise<number>
+  /** Reverts the last create, update, delete, deleteAllClients, merge or keepBoth. */
   undo(): Promise<void>
 
   /** New QR code, valid 10 minutes, for one phone. Cancels the previous one. */

@@ -1,6 +1,7 @@
-import { memo, useDeferredValue, useMemo, type RefObject } from 'react'
+import { memo, useDeferredValue, useMemo, useRef, useState, type RefObject } from 'react'
 import { fold, searchClients, topTags } from '../../shared/clients'
 import type { Client } from '../../shared/types'
+import { PAGE_SIZE, Pager } from './Pager'
 import { Icon, ICONS, Picture, srcOf } from './ui'
 
 interface Props {
@@ -21,6 +22,19 @@ export function ClientsScreen({ clients, query, tag, selected, searchRef, onQuer
   const top = useMemo(() => topTags(clients, 8), [clients])
   const chips = tag && !top.some((t) => fold(t) === fold(tag)) ? [...top, tag] : top
   const n = list.length
+
+  // A new search starts at its first page.
+  const [place, setPlace] = useState({ search: '', page: 1 })
+  const search = JSON.stringify([deferred, tag])
+  const pages = Math.max(1, Math.ceil(n / PAGE_SIZE))
+  const page = place.search === search ? Math.min(place.page, pages) : 1
+  const title = useRef<HTMLHeadingElement>(null)
+  const goTo = (next: number) => {
+    setPlace({ search, page: next })
+    title.current?.focus({ preventScroll: true })
+    title.current?.closest('.content')?.scrollTo({ top: 0 })
+  }
+
   const s = n > 1 ? 's' : ''
   const empty = clients.length === 0
   const heading = empty || (!deferred && !tag) ? 'Tous les clients' : n ? `${n} client${s} trouvé${s}` : 'Aucun client trouvé'
@@ -71,7 +85,7 @@ export function ClientsScreen({ clients, query, tag, selected, searchRef, onQuer
         )}
       </div>
       <div className="list">
-        <h1 aria-live="polite">{heading}</h1>
+        <h1 ref={title} tabIndex={-1} aria-live="polite">{heading}</h1>
         {empty ? (
           <div className="empty">
             <p>Aucun client pour le moment. Ajoutez le premier ici, ou depuis le téléphone.</p>
@@ -95,10 +109,11 @@ export function ClientsScreen({ clients, query, tag, selected, searchRef, onQuer
           )
         )}
         <div className="grid">
-          {list.map((c) => (
+          {list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((c) => (
             <Card key={c.id} client={c} selected={c.id === selected} onOpen={onOpen} />
           ))}
         </div>
+        <Pager page={page} pages={pages} total={n} onPage={goTo} />
       </div>
     </>
   )

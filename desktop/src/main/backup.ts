@@ -167,12 +167,15 @@ export class Backup {
   /** Called every minute. Silent when the drive is unplugged. */
   async tick(): Promise<void> {
     if (this.running) return
+    const { store } = this.data
     const available = this.locate() !== null
     if (available !== this.wasAvailable) {
       this.wasAvailable = available
       this.options.onChange?.()
     }
-    const last = this.data.store.getSetting('backupLastAt')
+    const last = store.getSetting('backupLastAt')
+    // An empty file never replaces a good copy on its own; the button still does.
+    if (last && store.count() === 0) return
     const due = !last || Date.parse(last) < lastNoon(this.now()).getTime()
     if (!available || !due || this.now().getTime() - this.failedAt < RETRY_MS) return
     await this.run().catch(() => {})
@@ -186,6 +189,26 @@ export class Backup {
   stop(): void {
     if (this.timer) clearInterval(this.timer)
     this.timer = null
+  }
+}
+
+/**
+ * Copy of the database and its photos next to the data, before deleting everything.
+ * "Restaurer une sauvegarde" accepts this folder. Synchronous, so nothing arrives meanwhile.
+ */
+export function copyBeforeDeletion(store: Store, now: Date = new Date()): string {
+  const target = `${store.dataDir}-avant-suppression-${now.toISOString().replace(/[:.]/g, '-')}`
+  try {
+    mkdirSync(join(target, 'photos'), { recursive: true })
+    store.vacuumInto(join(target, 'clients.db'))
+    for (const photo of store.photosInUse()) {
+      const from = join(store.photoDir, photo)
+      if (existsSync(from)) copyFileSync(from, join(target, 'photos', photo))
+    }
+    return target
+  } catch {
+    rmSync(target, { recursive: true, force: true })
+    throw new UserError('La copie de sécurité a échoué, donc rien n’a été supprimé. Vérifiez la place disponible sur ce PC.')
   }
 }
 

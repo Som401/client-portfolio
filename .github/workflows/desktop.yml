@@ -41,6 +41,22 @@ jobs:
           netsh advfirewall firewall show rule name="Fichier Clients"
           if ($LASTEXITCODE -ne 0) { throw 'Firewall rule missing' }
           "CP_APP=$exe" >> $env:GITHUB_ENV
+      - name: Update the app while it runs, and check that it starts with Windows
+        shell: pwsh
+        run: |
+          Start-Process $env:CP_APP
+          Start-Sleep 8
+          if (-not (Get-Process 'Fichier Clients' -ErrorAction SilentlyContinue)) { throw 'The app did not start' }
+          $db = "$env:APPDATA\Fichier Clients\data\clients.db"
+          if (-not (Test-Path $db)) { throw 'No data' }
+          $made = (Get-Item $db).CreationTimeUtc
+          $run = (Get-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').GetValueNames() | ForEach-Object { Get-ItemPropertyValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' $_ }
+          if (-not ($run -match 'Fichier Clients.*--hidden')) { throw "Not set to start with Windows: $run" }
+          $setup = Get-ChildItem release -Filter 'Fichier-Clients-Installation-*.exe' | Select-Object -First 1
+          $update = Start-Process $setup.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($update.ExitCode -ne 0) { throw "Update failed: $($update.ExitCode)" }
+          if (Get-Process 'Fichier Clients' -ErrorAction SilentlyContinue) { throw 'The old app is still running' }
+          if (-not (Test-Path $env:CP_APP) -or (Get-Item $db).CreationTimeUtc -ne $made) { throw 'App or data lost' }
       - name: Drive the installed app
         run: npx playwright test --trace off
       # Not zipped: the browser downloads the installer itself.
