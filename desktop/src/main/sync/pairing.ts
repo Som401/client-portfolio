@@ -45,4 +45,12 @@ export function pairingText(info: { pc: string; hosts: string[]; port: number; s
   return `clientportfolio://pair?d=${Buffer.from(json).toString('base64url')}`
 }
 
-export const qrDataUrl = (text: string): Promise<string> => QRCode.toDataURL(text, { errorCorrectionLevel: 'M', margin: 2, width: 480 })
+const MODULE_PX = 5
+
+/** SVG with a whole number of pixels for each module, so that a phone camera reads it easily. */
+export async function qrDataUrl(text: string): Promise<string> {
+  const margin = 4
+  const modules = QRCode.create(text, { errorCorrectionLevel: 'M' }).modules.size + 2 * margin
+  const svg = await QRCode.toString(text, { type: 'svg', errorCorrectionLevel: 'M', margin, width: modules * MODULE_PX })
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`
+}

@@ -185,7 +185,7 @@ button:disabled { cursor: default; opacity: .6; transform: none; }
 .phones span { font-size: 15px; color: var(--ink-4); }
 .phones .plain-danger { padding: 0 4px; }
 .qr { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
-.qr img { display: block; flex-shrink: 0; padding: 8px; border: 1px solid #d5dbd6; border-radius: 14px; background: #fff; box-sizing: content-box; }
+.qr img { display: block; flex-shrink: 0; max-width: 100%; height: auto; border-radius: 14px; background: #fff; }
 .qr p { flex: 1 1 160px; color: var(--ink-2); }
 .qr span { display: block; margin-top: 8px; font-size: 15px; color: var(--ink-4); }
 .usb { display: flex; flex-direction: column; gap: 10px; padding-top: 20px; border-top: 1px solid var(--line); }

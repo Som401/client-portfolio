@@ -83,7 +83,7 @@ export interface ImportResult {
 }
 
 export interface Pairing {
-  /** PNG data URL of the QR code. */
+  /** SVG data URL of the QR code, to show at its own size. */
   qr: string
   expiresAt: string
 }
